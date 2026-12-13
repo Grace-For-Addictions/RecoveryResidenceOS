@@ -14,6 +14,7 @@ type Form = {
   medical_needs: string; safety_history: string; accommodations: string
   why_now: string; six_month_goals: string
   signature: string; certified: boolean
+  consent_intake: boolean; consent_referral: boolean
 }
 
 const EMPTY: Form = {
@@ -21,8 +22,17 @@ const EMPTY: Form = {
   living_situation: '', referral_source: '', pathway: '', family_relationship: '',
   substances: '', last_use: '', in_treatment: '', provider: '', moud: '', prescriber: '',
   medical_needs: '', safety_history: '', accommodations: '', why_now: '', six_month_goals: '',
-  signature: '', certified: false,
+  signature: '', certified: false, consent_intake: false, consent_referral: false,
 }
+
+/**
+ * Identifies the exact consent wording below. Change this whenever the wording
+ * changes — the database stores it with every application (consent_text_version).
+ */
+const CONSENT_TEXT_VERSION = 'GH-APP-CONSENT-2026-12-v1'
+
+/** Postgres unique_violation: this submission (same idempotency key) already landed. */
+const ALREADY_RECEIVED = '23505'
 
 const label = 'mb-1 block text-xs font-bold uppercase tracking-wide text-[#8e4585]'
 const input = 'w-full rounded-lg border-[1.5px] border-[#e4dce8] bg-white p-2.5 text-sm focus:border-[#5b2c6f] focus:outline-none focus:ring-2 focus:ring-[#5b2c6f]/15'
@@ -39,6 +49,8 @@ export function ApplyGraceHouse() {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
+  // one key per application: a double-click or network retry can never create a second record
+  const [idempotencyKey] = useState(() => crypto.randomUUID())
 
   const set = (k: keyof Form, v: string | boolean) => setF((p) => ({ ...p, [k]: v }))
 
@@ -48,6 +60,8 @@ export function ApplyGraceHouse() {
     if (s === 1 && !f.pathway) return 'Please choose the eligibility pathway that fits your story.'
     if (s === 4 && !f.why_now.trim()) return 'Please share a few words about why Grace House, and why now.'
     if (s === 5) {
+      if (!f.consent_intake)
+        return `We can only save an online application with your permission. If you'd rather not store your answers online, call ${CANONICAL.contact.officePhone} and we can talk it through by phone.`
       if (!f.certified) return 'Please check the certification box to continue.'
       if (!f.signature.trim()) return 'Please type your full name as your electronic signature.'
     }
@@ -99,9 +113,14 @@ export function ApplyGraceHouse() {
       six_month_goals: f.six_month_goals || null,
       signature_name: f.signature.trim(),
       certified: true,
+      consent_general_intake: true,
+      consent_external_referral: f.consent_referral,
+      consent_text_version: CONSENT_TEXT_VERSION,
+      idempotency_key: idempotencyKey,
+      submission_channel: 'web_form',
     })
     setBusy(false)
-    if (err) setError(`Your application could not be submitted (${err.message}). Please call 515-220-8771 — we will take it by phone.`)
+    if (err && err.code !== ALREADY_RECEIVED) setError(`Your application could not be submitted (${err.message}). Please call 515-220-8771 — we will take it by phone.`)
     else { setDone(true); window.scrollTo({ top: 0 }) }
   }
 
@@ -153,7 +172,9 @@ export function ApplyGraceHouse() {
           <>
             <div className="mt-6 rounded-xl border border-[#e2c9de] bg-[#f3e6f1] p-4 text-sm text-[#3e1d4c]">
               <b className="text-[#8e4585]">You can pause anytime.</b> Nothing is submitted until
-              you review and sign at the final step.
+              you review and sign at the final step, and nothing is saved without your permission.
+              Questions about substance use, treatment, medication, medical needs, and safety history
+              are optional.
             </div>
 
             <div className="mt-5 flex flex-wrap gap-1.5" aria-label="Application progress">
@@ -302,6 +323,27 @@ export function ApplyGraceHouse() {
                       </div>
                     ))}
                   </div>
+                  <fieldset className="space-y-3">
+                    <legend className={label}>Your permission</legend>
+                    <label className="flex items-start gap-3 rounded-xl border-[1.5px] border-[#e4dce8] bg-white p-4 text-sm leading-relaxed">
+                      <input type="checkbox" className="mt-1" checked={f.consent_intake} onChange={(e) => set('consent_intake', e.target.checked)} />
+                      <span>
+                        <b>Required to apply online.</b> I agree that Grace House may store this application —
+                        including any answers I gave about substance use, treatment, medication (MAT/MOUD),
+                        medical needs, and safety — so authorized Grace House staff can review it and contact me.
+                        I can ask to withdraw this permission at any time by contacting Grace House.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-3 rounded-xl border-[1.5px] border-[#e4dce8] bg-white p-4 text-sm leading-relaxed">
+                      <input type="checkbox" className="mt-1" checked={f.consent_referral} onChange={(e) => set('consent_referral', e.target.checked)} />
+                      <span>
+                        <b>Optional.</b> If Grace House isn't the right fit, staff may share my contact information
+                        and application with an outside housing or recovery partner — but only one I agree to by
+                        name first. Anything shared carries the federal confidentiality notice required by
+                        42 CFR Part 2. Saying no does not affect my application in any way.
+                      </span>
+                    </label>
+                  </fieldset>
                   <label className="flex items-start gap-3 rounded-xl border-[1.5px] border-[#e4dce8] bg-white p-4 text-sm leading-relaxed">
                     <input type="checkbox" className="mt-1" checked={f.certified} onChange={(e) => set('certified', e.target.checked)} />
                     <span>I certify the information above is true to the best of my knowledge. I understand Grace House may be able to serve me now, place me on a waitlist, or refer me to a better-fit resource, and that all decisions comply with the Fair Housing Act.</span>

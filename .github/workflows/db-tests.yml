@@ -1,0 +1,46 @@
+name: Database verification
+
+# Applies every migration to a throwaway Postgres 17 (the live major version)
+# and runs supabase/tests/*.sql: RLS isolation, consent gates, 42 CFR Part 2
+# disclosure rules, handoff/crisis invariants, and idempotency. Each test
+# script rolls itself back. This job never touches a Supabase project and
+# needs no secrets.
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'supabase/**'
+      - 'scripts/test-db.sh'
+      - '.github/workflows/db-tests.yml'
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'scripts/test-db.sh'
+      - '.github/workflows/db-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations and run RLS / consent / handoff checks
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: bash scripts/test-db.sh

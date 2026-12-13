@@ -61,6 +61,14 @@ and Row Level Security remains the real authorization boundary.
 
 ## CI
 
+- **`.github/workflows/db-tests.yml`** — on any change under `supabase/`: applies
+  every migration to a throwaway Postgres 17, re-applies the newest one to prove
+  it is re-runnable, and runs `supabase/tests/*.sql` (RLS isolation, consent
+  gates, 42 CFR Part 2 disclosure rules, handoff/crisis invariants). Each test
+  rolls itself back; no secrets and no Supabase project involved. Run locally
+  with `TEST_DATABASE_URL=postgresql://postgres@localhost/postgres bash scripts/test-db.sh`.
+  `supabase/tests/fixtures/` holds test-only stand-ins for objects that exist
+  only in the live database — never apply them to a real project.
 - **`.github/workflows/ci.yml`** — on every push/PR: the Grace House release
   validators (curfew ceiling, value consistency, certification language,
   prohibited language), eslint, TypeScript, and the production build.

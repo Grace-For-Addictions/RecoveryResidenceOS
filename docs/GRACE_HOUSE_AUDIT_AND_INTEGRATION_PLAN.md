@@ -168,6 +168,19 @@ The immersive Des Moines world (Layers E–G of the phased map) is out of scope 
 | 8 | Compliance evidence chain + certification binder export | next |
 | 9 | Justice-partner module UI (referral, bed inquiry, agency log) | next |
 | 10 | Role vocabulary extension (peer_mentor, compliance_admin, executive_director) with RLS review | next |
+| P1a | Grace Phase 1 data layer: application consent gate + idempotency, `external_referral_disclosures` (ROI- or consent-gated, § 2.32 notice required), `handoffs` + routing-only `handoff_dispatches` outbox + SLA watchdog, rollback-safe DB test suite in CI | `claude/grace-phase1-intake-consent-handoffs` |
+| P1b | Grace Phase 1 server layer: Edge Functions (Idempotency-Key, server-verified 988 delivery, dispatch worker with zero PHI in SMS/email/push), Promptfoo PR gate, Grace persona alignment | next |
+
+### Grace Phase 1 — adapted, not copied
+
+The recoverycommunity.app Phase 1 spec was adapted onto this architecture. It
+proposed parallel `gfa_core.participants`, `gfa_justice.sober_living_applications`,
+and a forgeable `gfa_reporting.audit_log`; none were created. Instead:
+`gfa_residence.applications` gained the consent gate, residents disclose only
+under an executed `releases_of_information` record, and every event lands in the
+append-only `residence_audit_log`. Open items GH-P1-D01–D05 are in the decision
+register (§ 2.32 notice text, on-call roster, pre-gate applications, reconciliation
+with `gfa_ui.consent_records`, applicant consent path legal review).
 
 ## Decision Register (open items — never fabricated)
 
